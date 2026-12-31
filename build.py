@@ -1,4 +1,5 @@
 """Builds dist/Echo2019SummerLobby.exe:   build.py <version> <lobby set> <2019 scripts> <the arena mod's lobby effects file>
+  build.py <version> --data <earlier exe>     the same with the game data of an earlier release, unchanged
 
 lobby set: <type>/<name> files of the converted lobby; 2019 scripts: the six original script DLLs. Neither is in this
 repository: they hold game data. scripts/b.cmd, lobbies/b.cmd and setup/b.cmd come first."""
@@ -32,7 +33,23 @@ def layer(name, files, out, more):
     print(name, len(files), 'files', len(pkg) >> 20, 'MB')
 
 
-if __name__ == '__main__':
+def program(p):
+    out = HERE / 'dist/Echo2019SummerLobby.exe'      # the window, the zip, its length and a mark (setup/setup.cs reads it from the end)
+    with open(out, 'wb') as f, open(p, 'rb') as z:
+        f.write((HERE / 'setup/setup.exe').read_bytes()); shutil.copyfileobj(z, f, 1 << 24)
+        f.write(struct.pack('<Q', p.stat().st_size) + b'ECHOLOB1')
+    p.unlink()
+    print(out, out.stat().st_size >> 20, 'MB', hashlib.sha256(out.read_bytes()).hexdigest())
+
+
+if __name__ == '__main__' and sys.argv[2] == '--data':
+    p = HERE / 'dist/payload.zip'
+    new = {'install.py': HERE / 'install.py', 'filelist.py': HERE / 'filelist.py', 'README.md': HERE / 'README.md'}
+    with zipfile.ZipFile(sys.argv[3]) as old, zipfile.ZipFile(p, 'w', zipfile.ZIP_DEFLATED) as z:
+        for i in old.infolist(): z.writestr(i.filename, new[i.filename].read_bytes() if i.filename in new else sys.argv[1] if i.filename == 'VERSION' else old.read(i), i.compress_type)
+        if 'filelist.py' not in old.namelist(): z.write(new['filelist.py'], 'filelist.py')
+    program(p)
+elif __name__ == '__main__':
     version, ours, y2019, arena = sys.argv[1], read(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]).read_bytes()
     x = lambda n: f'{n:016x}'
     table = [(t, n, LB.alias(t, n + 4)) for n in LOBBY for t, m in sorted(ours) if m == n]
@@ -46,7 +63,7 @@ if __name__ == '__main__':
     p = HERE / 'dist/payload.zip'
     with zipfile.ZipFile(p, 'w', zipfile.ZIP_DEFLATED) as z:
         layer('summer', files, z, more)
-        for f in ('install.py', 'README.md'): z.write(HERE / f, f)
+        for f in ('install.py', 'filelist.py', 'README.md'): z.write(HERE / f, f)
         z.write(HERE / 'minhook/LICENSE.txt', 'MinHook-LICENSE.txt'); z.writestr('VERSION', version)
         z.write(HERE / 'lobbies/EchoLobbies.dll', 'files/plugins/EchoLobbies.dll')
         originals = sorted(y2019.glob('*.dll')); assert len(originals) == 6
@@ -58,9 +75,4 @@ if __name__ == '__main__':
         lib = Path(importlib.util.find_spec('zstandard').origin).parent
         for f in lib.rglob('*'):
             if f.is_file() and '__pycache__' not in f.parts: z.write(f, f'python/Lib/site-packages/zstandard/{f.relative_to(lib).as_posix()}')
-    out = HERE / 'dist/Echo2019SummerLobby.exe'      # the window, the zip, its length and a mark (setup/setup.cs reads it from the end)
-    with open(out, 'wb') as f, open(p, 'rb') as z:
-        f.write((HERE / 'setup/setup.exe').read_bytes()); shutil.copyfileobj(z, f, 1 << 24)
-        f.write(struct.pack('<Q', p.stat().st_size) + b'ECHOLOB1')
-    p.unlink()
-    print(out, out.stat().st_size >> 20, 'MB', hashlib.sha256(out.read_bytes()).hexdigest())
+    program(p)

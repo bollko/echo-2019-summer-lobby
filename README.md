@@ -57,12 +57,21 @@ It works together with [Echo 2019 Arena](https://github.com/bollko/echo-2019-are
 summer lobby. If you copy the arena's plugins later, click **Install** here once more: both mods use `EchoLobbies.dll`,
 and the summer lobby needs the newer one from here. To take the arena out, take the summer lobby out first.
 
+## Together with the tablet mod (EchoLazyTablet)
+
+It works together with [EchoLazyTablet](https://github.com/Tomski889/EchoLazyTablet).
+
+- Tablet mod first: install this on top, then open the tablet mod's installer and click **Repair**. That builds its
+  extras (hologram arms, low graphics, maps) again. This installer has to take them out, the PLAY tab stays.
+- This first, then the tablet mod: nothing special to do.
+- After you update or uninstall this mod, click **Repair** in the tablet mod's installer too, if ours tells you to.
+
 ## Uninstall
 
 Close Echo VR, open the same file and click **Uninstall**. It puts back the game's own file list and every file it replaced, and removes what
 it added. None of the game's own packages is ever changed.
 
-If another mod changed the game's file list afterwards, the uninstaller stops and tells you to take that mod out first.
+If another mod changed the game's file list afterwards, its changes stay and only this mod goes.
 
 ## Known gaps
 

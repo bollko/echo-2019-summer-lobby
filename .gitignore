@@ -1,0 +1,10 @@
+dist/
+testgame/
+unzipped/
+obj/
+*.dll
+*.obj
+*.exp
+*.lib
+*.log
+__pycache__/

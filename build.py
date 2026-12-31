@@ -1,0 +1,61 @@
+"""Builds dist/Echo2019SummerLobby.zip:   build.py <version> <lobby set> <2019 scripts> <the arena mod's lobby effects file>
+
+lobby set: <type>/<name> files of the converted lobby; 2019 scripts: the six original script DLLs. Neither is in this
+repository: they hold game data. scripts/b.cmd and lobbies/b.cmd come first."""
+import glob, hashlib, importlib.util, json, struct, sys, zipfile
+from pathlib import Path
+import zstandard
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [r'E:\echo halloween\theatre', r'E:\echo halloween\tools', r'E:\echo halloween\oldlook']
+import lobbies as LB      # not in this repository: joins the arena mod's effect rows with ours
+EMBED = sorted(glob.glob(r'E:\echo-arcade\build\python-3.12.*-embed-amd64.zip'))[-1]
+FRAME = 512 << 10
+LOBBY = LB.LOBBY
+ARCHIVE, EFFECTS = LB.ARCHIVE, LB.EFFECTS
+
+
+def read(folder): return {(int(p.parent.name, 16), int(p.name, 16)): p.read_bytes() for p in sorted(Path(folder).glob('*/*')) if p.is_file() and len(p.parent.name) == 16 == len(p.name)}
+
+
+def layer(name, files, out, more):
+    groups, size = [[]], 0
+    for k in files:
+        if groups[-1] and size + len(files[k]) > FRAME: groups.append([]); size = 0
+        groups[-1].append(k); size += len(files[k])
+    pkg, frames, rows = bytearray(), [], []
+    for g in groups:
+        raw = b''.join(files[k] for k in g); packed = zstandard.ZstdCompressor(level=12, threads=6).compress(raw); at = 0
+        for k in g: rows.append((f'{k[0]:016x}', f'{k[1]:016x}', len(frames), at, len(files[k]))); at += len(files[k])
+        frames.append((len(pkg), len(packed), len(raw))); pkg += packed
+    out.writestr(f'data/{name}.pkg', bytes(pkg), zipfile.ZIP_STORED)
+    out.writestr(f'data/{name}.json', json.dumps({**more, 'sha256': hashlib.sha256(pkg).hexdigest(), 'frames': frames, 'rows': rows}))
+    print(name, len(files), 'files', len(pkg) >> 20, 'MB')
+
+
+if __name__ == '__main__':
+    version, ours, y2019, arena = sys.argv[1], read(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]).read_bytes()
+    x = lambda n: f'{n:016x}'
+    table = [(t, n, LB.alias(t, n + 4)) for n in LOBBY for t, m in sorted(ours) if m == n]
+    files = {(t, LB.alias(t, n + 4) if n in LOBBY else n): d for (t, n), d in ours.items()}
+    second = LB.alias(EFFECTS, LOBBY[0] + 5)      # the effects table for people who have the 2019 arena too
+    files[EFFECTS, second] = LB.join_effects(ours[EFFECTS, LOBBY[0]], arena)
+    more = {'lobby': [(x(t), x(n), x(a)) for t, n, a in table], 'archive': x(LB.alias(ARCHIVE, LOBBY[0] + 4)),
+            'effects': [x(EFFECTS), x(LB.alias(EFFECTS, LOBBY[0] + 4)), hashlib.sha256(arena).hexdigest(), x(second)],
+            'probes': [(x(t), x(LB.alias(t, LOBBY[0] + 1))) for t in LB.PROBES]}
+    (HERE / 'dist').mkdir(exist_ok=True)
+    p = HERE / 'dist/Echo2019SummerLobby.zip'
+    with zipfile.ZipFile(p, 'w', zipfile.ZIP_DEFLATED) as z:
+        layer('summer', files, z, more)
+        for f in ('install.py', 'Install.bat', 'Uninstall.bat', 'README.md'): z.write(HERE / f, f)
+        z.write(HERE / 'minhook/LICENSE.txt', 'MinHook-LICENSE.txt'); z.writestr('VERSION', version)
+        z.write(HERE / 'lobbies/EchoLobbies.dll', 'files/plugins/EchoLobbies.dll')
+        originals = sorted(y2019.glob('*.dll')); assert len(originals) == 6
+        for f in originals:
+            z.write(f, 'files/scripts/y2019/' + f.name); z.write(HERE / 'scripts/shim.dll', 'files/scripts/' + f.name)
+        with zipfile.ZipFile(EMBED) as e:
+            for i in e.infolist():
+                d = e.read(i); z.writestr('python/' + i.filename, d.replace(b'#import site', b'import site') + b'\nLib/site-packages\n' if i.filename.endswith('._pth') else d)
+        lib = Path(importlib.util.find_spec('zstandard').origin).parent
+        for f in lib.rglob('*'):
+            if f.is_file() and '__pycache__' not in f.parts: z.write(f, f'python/Lib/site-packages/zstandard/{f.relative_to(lib).as_posix()}')
+    print(p, p.stat().st_size >> 20, 'MB', hashlib.sha256(p.read_bytes()).hexdigest())

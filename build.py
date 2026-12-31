@@ -1,7 +1,8 @@
-"""Builds dist/Echo2019SummerLobby.exe:   build.py <version> <lobby set> <2019 scripts> <the arena mod's lobby effects file>
-  build.py <version> --data <earlier exe>     the same with the game data of an earlier release, unchanged
+"""Builds dist/Echo2019SummerLobby.exe:   build.py <version> <lobby set> <2019 scripts> <the arena mod's lobby effects file> <wing files>
+  build.py <version> --data <earlier exe> [<wing files>]     the same with the game data of an earlier release, and files it lacked
 
-lobby set: <type>/<name> files of the converted lobby; 2019 scripts: the six original script DLLs. Neither is in this
+lobby set: <type>/<name> files of the converted lobby; wing files: the arena mod's launcher, which the lobby's two wings
+use as well (without it the game leaves both wings out); 2019 scripts: the six original script DLLs. Neither is in this
 repository: they hold game data. scripts/b.cmd, lobbies/b.cmd and setup/b.cmd come first."""
 import glob, hashlib, importlib.util, json, shutil, struct, sys, zipfile
 from pathlib import Path
@@ -46,11 +47,20 @@ if __name__ == '__main__' and sys.argv[2] == '--data':
     p = HERE / 'dist/payload.zip'
     new = {'install.py': HERE / 'install.py', 'filelist.py': HERE / 'filelist.py', 'README.md': HERE / 'README.md'}
     with zipfile.ZipFile(sys.argv[3]) as old, zipfile.ZipFile(p, 'w', zipfile.ZIP_DEFLATED) as z:
-        for i in old.infolist(): z.writestr(i.filename, new[i.filename].read_bytes() if i.filename in new else sys.argv[1] if i.filename == 'VERSION' else old.read(i), i.compress_type)
+        change = {}
+        if len(sys.argv) > 4:
+            j, pkg = json.loads(old.read('data/summer.json')), bytearray(old.read('data/summer.pkg'))
+            for (t, n), d in read(sys.argv[4]).items():
+                assert (f'{t:016x}', f'{n:016x}') not in {(a, b) for a, b, *_ in j['rows']}
+                if not d: j['rows'].append((f'{t:016x}', f'{n:016x}', len(j['frames']) - 1, 0, 0)); continue      # an empty block would read as an end record
+                packed = zstandard.ZstdCompressor(level=12).compress(d)
+                j['rows'].append((f'{t:016x}', f'{n:016x}', len(j['frames']), 0, len(d))); j['frames'].append((len(pkg), len(packed), len(d))); pkg += packed
+            j['sha256'] = hashlib.sha256(pkg).hexdigest(); change = {'data/summer.json': json.dumps(j).encode(), 'data/summer.pkg': bytes(pkg)}
+        for i in old.infolist(): z.writestr(i.filename, change[i.filename] if i.filename in change else new[i.filename].read_bytes() if i.filename in new else sys.argv[1] if i.filename == 'VERSION' else old.read(i), i.compress_type)
         if 'filelist.py' not in old.namelist(): z.write(new['filelist.py'], 'filelist.py')
     program(p)
 elif __name__ == '__main__':
-    version, ours, y2019, arena = sys.argv[1], read(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]).read_bytes()
+    version, ours, y2019, arena = sys.argv[1], {**read(sys.argv[2]), **read(sys.argv[5])}, Path(sys.argv[3]), Path(sys.argv[4]).read_bytes()
     x = lambda n: f'{n:016x}'
     table = [(t, n, LB.alias(t, n + 4)) for n in LOBBY for t, m in sorted(ours) if m == n]
     files = {(t, LB.alias(t, n + 4) if n in LOBBY else n): d for (t, n), d in ours.items()}

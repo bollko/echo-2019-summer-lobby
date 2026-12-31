@@ -25,6 +25,9 @@ Summer=1
 def stop(text): sys.exit(f'\n{text}\nNothing was changed.')
 
 
+def step(percent, text): print(f'@{percent} {text}', flush=True)      # the installer window shows these
+
+
 class Manifest:
     """Header, rows (32 bytes: type, name, frame, offset, size, -), infos (40 bytes), frames (16 bytes: package, offset, packed, size)."""
     def __init__(self, path):
@@ -110,6 +113,7 @@ def main():
         stop('Another mod or an update changed the game\'s files after the summer lobby went in.\nTake that mod out first (or use the launcher\'s "Repair game files" and delete ' + note.name + ').')
     if '--remove' in args:
         if not old: stop('The summer lobby is not installed.')
+        step(30, 'Putting the game back')
         shutil.copy2(base, live)
         note.unlink()
         package(old['package']).unlink(missing_ok=True)
@@ -124,10 +128,12 @@ def main():
         return print('\nThe summer lobby is out; the game is as it was before.')
 
     layer, src = json.loads((HERE / 'data/summer.json').read_text()), HERE / 'data/summer.pkg'
+    step(5, 'Checking the files')
     sha = hashlib.sha256()
     with open(src, 'rb') as f:
         while part := f.read(1 << 24): sha.update(part)
     if sha.hexdigest() != layer['sha256']: stop(f'{src.name} is damaged: download the mod again.')
+    step(20, 'Reading the game\'s file list')
     m = Manifest(base if old else live)
     own = {(int(t, 16), int(a, 16)) for t, _, a in layer['lobby']}
     if own & set(m.at): stop('A summer lobby from another mod is already in the game. Take it out first.')
@@ -167,6 +173,7 @@ def main():
             if (win / f).exists():
                 (kept / f).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(win / f, kept / f)
+    step(45, 'Copying files')
     with open(package(number), 'wb') as out, open(src, 'rb') as f:
         shutil.copyfileobj(f, out, 1 << 24)
         out.write(extra)
@@ -180,9 +187,10 @@ def main():
     text = ini.read_text() if ini.exists() else INI
     if not old: text = re.sub(r'(?m)^Summer=.*', 'Summer=1', text) if re.search(r'(?m)^Summer=', text) else text.replace('[EchoLobbies]', '[EchoLobbies]\nSummer=1', 1)
     ini.write_text(text)
+    step(75, 'Saving')
     m.save(live)
     note.write_text(json.dumps({'package': number, 'md5': md5(live), 'files': names, 'folders': folders}))
-    print('\nInstalled' + (', together with the 2019 arena' if with_arena else '') + '. Run Uninstall.bat to take it out.')
+    print('\nInstalled' + (', together with the 2019 arena' if with_arena else '') + '.')
     print('Last step: open the Echo VR launcher, go to Mods and tick "Local plugins".')
 
 

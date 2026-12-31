@@ -1,0 +1,40 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Width="720" Height="480" TextElement.FontFamily="Segoe UI" TextElement.Foreground="White" UseLayoutRounding="True">
+  <Grid.Resources>
+    <Style x:Key="Big" TargetType="Button">
+      <Setter Property="Height" Value="58"/><Setter Property="FontSize" Value="20"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Background" Value="#FFD23F"/><Setter Property="Foreground" Value="#083B4C"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="b" CornerRadius="14" Background="{TemplateBinding Background}" BorderThickness="2" BorderBrush="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16,0"/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.88"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="White"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.35"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Plain" TargetType="Button" BasedOn="{StaticResource Big}"><Setter Property="Background" Value="#33FFFFFF"/><Setter Property="Foreground" Value="White"/></Style>
+  </Grid.Resources>
+  <Grid.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#0E7C9B" Offset="0"/><GradientStop Color="#083B4C" Offset="1"/></LinearGradientBrush></Grid.Background>
+  <Canvas ClipToBounds="True">
+    <Path Fill="#18FFFFFF" Data="M430,0 L520,0 L380,480 L200,480 Z"/><Path Fill="#10FFFFFF" Data="M590,0 L640,0 L600,480 L480,480 Z"/>
+    <Ellipse Canvas.Left="628" Canvas.Top="54" Width="34" Height="34" Stroke="#66FFFFFF" StrokeThickness="2"/><Ellipse Canvas.Left="668" Canvas.Top="104" Width="16" Height="16" Stroke="#66FFFFFF" StrokeThickness="2"/><Ellipse Canvas.Left="610" Canvas.Top="112" Width="10" Height="10" Stroke="#66FFFFFF" StrokeThickness="2"/>
+    <Path Fill="#C9A66B" Data="M0,480 L0,452 C140,430 260,468 400,450 C520,436 620,452 720,438 L720,480 Z"/>
+    <Path Stroke="#F2668B" StrokeThickness="9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M664,456 L664,406 M664,434 L642,414 L642,396 M664,424 L684,404 L684,388"/>
+    <Path Stroke="#FF9F45" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M614,460 L614,430 M614,446 L600,434 L600,424 M614,442 L628,428"/>
+  </Canvas>
+  <StackPanel Margin="44,34,44,0" VerticalAlignment="Top">
+    <TextBlock Text="Echo 2019 Summer Lobby" FontSize="34" FontWeight="Bold"/>
+    <TextBlock x:Name="Status" FontSize="16" Margin="0,6,0,0" TextWrapping="Wrap" MinHeight="44" AutomationProperties.LiveSetting="Polite"/>
+    <DockPanel Margin="0,14,0,0">
+      <Button x:Name="Change" Style="{StaticResource Plain}" DockPanel.Dock="Right" Height="40" FontSize="14" Content="Change" Margin="10,0,0,0"/>
+      <Border Background="#33000000" CornerRadius="10" Height="40"><TextBlock x:Name="Folder" VerticalAlignment="Center" Margin="14,0" FontSize="14" TextTrimming="CharacterEllipsis"/></Border>
+    </DockPanel>
+    <Grid Margin="0,20,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <Button x:Name="Install" Style="{StaticResource Big}" Content="Install"/><Button x:Name="Remove" Grid.Column="2" Style="{StaticResource Plain}" Content="Uninstall"/></Grid>
+    <ProgressBar x:Name="Bar" Height="10" Margin="0,20,0,0" Maximum="100" Foreground="#FFD23F" Background="#33000000" BorderThickness="0" Visibility="Hidden"/>
+    <Border x:Name="Next" Background="#33000000" CornerRadius="12" Padding="16,12" Margin="0,-10,0,0" Visibility="Collapsed">
+      <DockPanel><Button x:Name="Launcher" Style="{StaticResource Big}" DockPanel.Dock="Right" Height="40" FontSize="14" Content="Open launcher" Margin="14,0,0,0"/>
+        <TextBlock TextWrapping="Wrap" FontSize="15" VerticalAlignment="Center"><Bold>One last step:</Bold> in the Echo VR launcher, open Mods and tick "Local plugins". Then play.</TextBlock></DockPanel>
+    </Border>
+  </StackPanel>
+</Grid>

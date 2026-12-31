@@ -1,8 +1,8 @@
-"""Builds dist/Echo2019SummerLobby.zip:   build.py <version> <lobby set> <2019 scripts> <the arena mod's lobby effects file>
+"""Builds dist/Echo2019SummerLobby.exe:   build.py <version> <lobby set> <2019 scripts> <the arena mod's lobby effects file>
 
 lobby set: <type>/<name> files of the converted lobby; 2019 scripts: the six original script DLLs. Neither is in this
-repository: they hold game data. scripts/b.cmd and lobbies/b.cmd come first."""
-import glob, hashlib, importlib.util, json, struct, sys, zipfile
+repository: they hold game data. scripts/b.cmd, lobbies/b.cmd and setup/b.cmd come first."""
+import glob, hashlib, importlib.util, json, shutil, struct, sys, zipfile
 from pathlib import Path
 import zstandard
 HERE = Path(__file__).resolve().parent
@@ -43,10 +43,10 @@ if __name__ == '__main__':
             'effects': [x(EFFECTS), x(LB.alias(EFFECTS, LOBBY[0] + 4)), hashlib.sha256(arena).hexdigest(), x(second)],
             'probes': [(x(t), x(LB.alias(t, LOBBY[0] + 1))) for t in LB.PROBES]}
     (HERE / 'dist').mkdir(exist_ok=True)
-    p = HERE / 'dist/Echo2019SummerLobby.zip'
+    p = HERE / 'dist/payload.zip'
     with zipfile.ZipFile(p, 'w', zipfile.ZIP_DEFLATED) as z:
         layer('summer', files, z, more)
-        for f in ('install.py', 'Install.bat', 'Uninstall.bat', 'README.md'): z.write(HERE / f, f)
+        for f in ('install.py', 'README.md'): z.write(HERE / f, f)
         z.write(HERE / 'minhook/LICENSE.txt', 'MinHook-LICENSE.txt'); z.writestr('VERSION', version)
         z.write(HERE / 'lobbies/EchoLobbies.dll', 'files/plugins/EchoLobbies.dll')
         originals = sorted(y2019.glob('*.dll')); assert len(originals) == 6
@@ -58,4 +58,9 @@ if __name__ == '__main__':
         lib = Path(importlib.util.find_spec('zstandard').origin).parent
         for f in lib.rglob('*'):
             if f.is_file() and '__pycache__' not in f.parts: z.write(f, f'python/Lib/site-packages/zstandard/{f.relative_to(lib).as_posix()}')
-    print(p, p.stat().st_size >> 20, 'MB', hashlib.sha256(p.read_bytes()).hexdigest())
+    out = HERE / 'dist/Echo2019SummerLobby.exe'      # the window, the zip, its length and a mark (setup/setup.cs reads it from the end)
+    with open(out, 'wb') as f, open(p, 'rb') as z:
+        f.write((HERE / 'setup/setup.exe').read_bytes()); shutil.copyfileobj(z, f, 1 << 24)
+        f.write(struct.pack('<Q', p.stat().st_size) + b'ECHOLOB1')
+    p.unlink()
+    print(out, out.stat().st_size >> 20, 'MB', hashlib.sha256(out.read_bytes()).hexdigest())
